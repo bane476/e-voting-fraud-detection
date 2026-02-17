@@ -1,0 +1,32 @@
+# Build directories
+/build/
+
+# CMake-generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+
+# Compiled objects and binaries
+*.o
+*.obj
+*.exe
+*.pdb
+*.dll
+*.lib
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# IDE / editor metadata
+.vscode/
+.idea/
+*.user
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+prompt.txt
+error.txt
