@@ -7,6 +7,7 @@
 #include <vector>
 
 class FraudEngine;
+class VoterRegistry;
 
 // -----------------------------
 // Data Models
@@ -36,13 +37,21 @@ public:
     ~VotingSystem();
 
     void registerVoter(const Voter& voter);
-    bool castVote(const Vote& vote); // returns false if double-voting attempt
+    bool castVote(const Vote& vote); // returns false if rejected
 
     const std::vector<Vote>& getVotes() const;
 
     // Expose FraudEngine for reporting/inspection (does not transfer ownership).
     FraudEngine* getFraudEngine();
     const FraudEngine* getFraudEngine() const;
+
+    // Accessors for authentication / rejection stats.
+    int getRejectedUnregistered() const { return rejectedUnregistered_; }
+    int getRejectedUnderage() const { return rejectedUnderage_; }
+    int getRejectedDuplicate() const { return rejectedDuplicate_; }
+
+    // Read-only access to the internal voter registry (may be null).
+    const VoterRegistry* getVoterRegistry() const { return voterRegistry_.get(); }
 
 private:
     // Track whether a voter has already cast a vote.
@@ -53,6 +62,14 @@ private:
 
     // Fraud detection engine (lives in core).
     std::unique_ptr<FraudEngine> fraudEngine_;
+
+    // Official registry of voters (authentication layer).
+    std::unique_ptr<VoterRegistry> voterRegistry_;
+
+    // Counters for rejected attempts (authentication layer).
+    int rejectedUnregistered_{0};
+    int rejectedUnderage_{0};
+    int rejectedDuplicate_{0};
 };
 
 #endif // VOTING_SYSTEM_H

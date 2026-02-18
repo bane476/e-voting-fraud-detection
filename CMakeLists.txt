@@ -15,6 +15,8 @@ add_executable(e_voting_fraud
     core/FraudEngine.cpp
     core/GraphAnalyzer.cpp
     core/MerkleTree.cpp
+    core/VoterRegistry.cpp
+    core/ResultGenerator.cpp
     simulation/VoteGenerator.cpp
 )
 

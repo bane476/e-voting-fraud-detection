@@ -1,0 +1,50 @@
+#ifndef RESULT_GENERATOR_H
+#define RESULT_GENERATOR_H
+
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+struct Vote;
+class VoterRegistry;
+
+// Generates raw and "cleaned" election results based on accepted votes
+// and fraud suspicion scores.
+class ResultGenerator {
+public:
+    // Record a single accepted vote into the raw results.
+    void countVote(const Vote& vote);
+
+    // Build cleaned results by excluding voters whose suspicion score
+    // exceeds the given threshold. Also builds constituency-level results.
+    void removeSuspiciousVotes(const std::unordered_map<std::string, int>& suspicionScore,
+                               int threshold,
+                               const VoterRegistry& registry);
+
+    // Print candidate vote counts for all accepted votes.
+    void printRawResults() const;
+
+    // Print candidate vote counts after excluding suspicious voters.
+    void printCleanedResults() const;
+
+    // Print per-constituency winners based on cleaned results.
+    void printConstituencyWinners() const;
+
+private:
+    // All accepted votes (raw).
+    std::vector<Vote> rawVotes_;
+
+    // Candidate -> vote count for raw results.
+    std::unordered_map<std::string, int> rawCandidateVoteCount_;
+
+    // Candidate -> vote count for cleaned results.
+    std::unordered_map<std::string, int> cleanedCandidateVoteCount_;
+
+    // Constituency -> (candidate -> votes) for cleaned results.
+    std::unordered_map<std::string, std::unordered_map<std::string, int>> constituencyResults_;
+
+    int lastThreshold_{0};
+};
+
+#endif // RESULT_GENERATOR_H
+

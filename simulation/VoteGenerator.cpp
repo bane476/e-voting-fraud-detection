@@ -41,7 +41,7 @@ std::vector<Voter> VoteGenerator::generateVoters(std::size_t count) {
 
 std::vector<Vote> VoteGenerator::generateVotesWithFraud(const std::vector<Voter>& voters) {
     std::vector<Vote> votes;
-    votes.reserve(voters.size() + 50); // base votes + duplicates
+    votes.reserve(voters.size() + 50); // base votes + duplicates (fakes added later)
 
     std::random_device rd;
     std::mt19937 rng(rd());
@@ -83,6 +83,17 @@ std::vector<Vote> VoteGenerator::generateVotesWithFraud(const std::vector<Voter>
         dup.timestamp = baseTime + 2'000 + static_cast<long long>(i);
 
         votes.push_back(dup);
+    }
+
+    // PHASE 6 — HYBRID SIMULATION MODE
+    // Inject ~5% fake / unregistered voterIDs to simulate invalid attempts.
+    const std::size_t fakeCount = static_cast<std::size_t>(voters.size() * 0.05);
+    for (std::size_t i = 0; i < fakeCount; ++i) {
+        Vote fake;
+        fake.voterID = "FAKE_" + std::to_string(i + 1); // not present in registry
+        fake.candidateID = candidates[candDist(rng)];
+        fake.timestamp = baseTime + 3'000 + static_cast<long long>(i);
+        votes.push_back(fake);
     }
 
     return votes;

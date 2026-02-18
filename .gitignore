@@ -28,5 +28,6 @@ Makefile
 .DS_Store
 Thumbs.db
 
-prompt.txt
 error.txt
+prompt.txt
+project.txt
