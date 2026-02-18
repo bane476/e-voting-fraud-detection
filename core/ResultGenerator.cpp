@@ -3,6 +3,8 @@
 #include "VoterRegistry.h"  // for constituency lookup
 
 #include <iostream>
+#include <iomanip>
+#include <algorithm>
 
 void ResultGenerator::countVote(const Vote& vote) {
     rawVotes_.push_back(vote);
@@ -33,40 +35,113 @@ void ResultGenerator::removeSuspiciousVotes(
 }
 
 void ResultGenerator::printRawResults() const {
-    std::cout << "\nRaw Election Results (all accepted votes):\n";
+    std::cout << "\nRaw Results (All Accepted Votes)" << std::endl;
+    std::cout << "------------------------------------------------------------" << std::endl;
     for (const auto& [candidate, count] : rawCandidateVoteCount_) {
-        std::cout << "  Candidate " << candidate << " -> " << count << " votes\n";
+        std::cout << std::left << std::setw(30) << candidate << ": " << count << std::endl;
+    }
+    
+    std::string winner = getWinner(rawCandidateVoteCount_);
+    std::cout << "\nRaw Winner                    : " << winner << std::endl;
+    
+    // Simple margin calculation
+    if (rawCandidateVoteCount_.size() > 1) {
+        std::vector<int> counts;
+        for (const auto& [_, c] : rawCandidateVoteCount_) counts.push_back(c);
+        std::sort(counts.rbegin(), counts.rend());
+        std::cout << "Margin of Victory             : " << (counts[0] - counts[1]) << " votes" << std::endl;
     }
 }
 
 void ResultGenerator::printCleanedResults() const {
-    std::cout << "\nCleaned Election Results (excluding voters with suspicionScore > "
-              << lastThreshold_ << "):\n";
+    std::cout << "\nCleaned Results (Threshold = " << lastThreshold_ << ")" << std::endl;
+    std::cout << "------------------------------------------------------------" << std::endl;
+    
+    int rawTotal = 0;
+    for (const auto& [_, count] : rawCandidateVoteCount_) rawTotal += count;
+    int cleanedTotal = 0;
+    for (const auto& [_, count] : cleanedCandidateVoteCount_) cleanedTotal += count;
+    
+    std::cout << std::left << std::setw(30) << "Votes Removed (Suspicious)" << ": " << (rawTotal - cleanedTotal) << std::endl;
+    std::cout << std::left << std::setw(30) << "Remaining Valid Votes" << ": " << cleanedTotal << std::endl;
+    std::cout << std::endl;
+
     for (const auto& [candidate, count] : cleanedCandidateVoteCount_) {
-        std::cout << "  Candidate " << candidate << " -> " << count << " votes\n";
+        std::cout << std::left << std::setw(30) << candidate << ": " << count << std::endl;
     }
+
+    std::cout << "\nCleaned Winner                : " << getWinner(cleanedCandidateVoteCount_) << std::endl;
 }
 
 void ResultGenerator::printConstituencyWinners() const {
-    std::cout << "\nConstituency Winners (cleaned results):\n";
+    std::cout << "\nConstituency Winners (Cleaned)" << std::endl;
+    std::cout << "------------------------------------------------------------" << std::endl;
 
     for (const auto& [constituency, counts] : constituencyResults_) {
-        if (counts.empty()) {
-            continue;
-        }
+        if (counts.empty()) continue;
+        std::cout << std::left << std::setw(30) << constituency << ": " << getWinner(counts) << std::endl;
+    }
+}
 
-        std::string bestCandidate;
-        int bestCount = -1;
+std::string ResultGenerator::getWinner(const std::unordered_map<std::string, int>& counts) const {
+    if (counts.empty()) return "None";
+    
+    auto it = std::max_element(counts.begin(), counts.end(),
+        [](const auto& a, const auto& b) { return a.second < b.second; });
+    
+    return it->first;
+}
 
-        for (const auto& [candidate, count] : counts) {
-            if (count > bestCount) {
-                bestCount = count;
-                bestCandidate = candidate;
-            }
-        }
+void ResultGenerator::printTurnoutAnalysis(const VoterRegistry& registry, double expectedTurnoutRate) const {
+    std::cout << "\nTurnout Analysis" << std::endl;
+    std::cout << "------------------------------------------------------------" << std::endl;
+    
+    int totalRegistered = registry.totalRegistered();
+    int totalVotes = static_cast<int>(rawVotes_.size());
+    double actualTurnout = (totalRegistered > 0) ? (static_cast<double>(totalVotes) / totalRegistered) : 0.0;
+    
+    std::cout << std::left << std::setw(30) << "Actual Turnout" << ": " << std::fixed << std::setprecision(2) << (actualTurnout * 100.0) << "%" << std::endl;
+    std::cout << std::left << std::setw(30) << "Expected Turnout" << ": " << (expectedTurnoutRate * 100.0) << "%" << std::endl;
+    
+    double deviation = actualTurnout - expectedTurnoutRate;
+    std::cout << std::left << std::setw(30) << "Deviation" << ": " << (deviation >= 0 ? "+" : "") << (deviation * 100.0) << "%" << std::endl;
+    
+    std::cout << "\nStatus                        : " << (std::abs(deviation) > 0.05 ? "ANOMALY DETECTED" : "NORMAL (Within expected range)") << std::endl;
+}
 
-        std::cout << "  Constituency " << constituency << " winner: "
-                  << bestCandidate << " (" << bestCount << " votes)\n";
+void ResultGenerator::printFraudImpactReport() const {
+    std::cout << "\nFraud Impact Assessment" << std::endl;
+    std::cout << "------------------------------------------------------------" << std::endl;
+    
+    int rawTotal = 0;
+    for (const auto& [_, count] : rawCandidateVoteCount_) rawTotal += count;
+    int cleanedTotal = 0;
+    for (const auto& [_, count] : cleanedCandidateVoteCount_) cleanedTotal += count;
+    
+    int removed = rawTotal - cleanedTotal;
+    
+    // Get raw margin
+    int margin = 0;
+    if (rawCandidateVoteCount_.size() > 1) {
+        std::vector<int> counts;
+        for (const auto& [_, c] : rawCandidateVoteCount_) counts.push_back(c);
+        std::sort(counts.rbegin(), counts.rend());
+        margin = counts[0] - counts[1];
+    }
+
+    std::cout << std::left << std::setw(30) << "Suspicious Votes / Margin" << ": " << removed << " / " << margin << std::endl;
+    
+    std::cout << std::left << std::setw(30) << "Outcome Stability" << ": ";
+    if (removed > margin) {
+        std::cout << "CRITICAL RISK" << std::endl;
+        std::cout << "\nInterpretation:" << std::endl;
+        std::cout << "Suspicious vote volume significantly exceeds margin of victory." << std::endl;
+        std::cout << "Electoral outcome potentially compromised." << std::endl;
+    } else {
+        std::cout << "STABLE" << std::endl;
+        std::cout << "\nInterpretation:" << std::endl;
+        std::cout << "Suspicious votes are within the margin of victory." << std::endl;
+        std::cout << "Outcome is likely secure." << std::endl;
     }
 }
 

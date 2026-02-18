@@ -30,7 +30,16 @@ public:
     // Print per-constituency winners based on cleaned results.
     void printConstituencyWinners() const;
 
+    // Print turnout analysis (Expected vs Observed).
+    void printTurnoutAnalysis(const VoterRegistry& registry, double expectedTurnoutRate) const;
+
+    // Print fraud impact report (removed votes, percentage, winner change).
+    void printFraudImpactReport() const;
+
 private:
+    // Helper to find the winner from a candidate->votes map.
+    std::string getWinner(const std::unordered_map<std::string, int>& counts) const;
+
     // All accepted votes (raw).
     std::vector<Vote> rawVotes_;
 

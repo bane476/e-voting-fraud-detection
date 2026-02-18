@@ -19,7 +19,7 @@ public:
     // - duplicate votes
     // - clusters of voters sharing IPs/devices
     // - spikes of votes in the same time window
-    std::vector<Vote> generateVotesWithFraud(const std::vector<Voter>& voters);
+    std::vector<Vote> generateVotesWithFraud(const std::vector<Voter>& voters, double turnoutRate = 0.67);
 };
 
 #endif // VOTE_GENERATOR_H

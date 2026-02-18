@@ -43,18 +43,9 @@ bool FraudEngine::detectSpike(long long timestamp, const std::string& voterID) {
     const bool isSpike = timestampWindow_.size() > spikeThreshold_;
 
     if (isSpike) {
-        // Collect all unique voters currently in the spike window.
-        std::queue<std::pair<long long, std::string>> copy = timestampWindow_;
-        std::unordered_set<std::string> involvedVoters;
-        while (!copy.empty()) {
-            involvedVoters.insert(copy.front().second);
-            copy.pop();
-        }
-
-        // Add +20 suspicion to all involved voters.
-        for (const auto& id : involvedVoters) {
-            suspicionScore_[id] += 20;
-        }
+        // If we are in a spike window, add +20 suspicion to the CURRENT voter.
+        // (Previously we added to everyone in the window, which caused score explosion).
+        suspicionScore_[voterID] += 20;
     }
 
     return isSpike;
