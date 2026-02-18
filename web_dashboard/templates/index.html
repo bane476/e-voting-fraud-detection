@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Voting Fraud Dashboard</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; line-height: 1.6; }
+        h1 { color: #333; }
+        .card { border: 1px solid #ddd; padding: 15px; margin-bottom: 20px; border-radius: 5px; }
+        .stat { font-size: 1.2em; font-weight: bold; }
+        .fraud-alert { color: red; font-weight: bold; }
+        .fraud-secure { color: green; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>E-Voting Fraud Dashboard</h1>
+    
+    <div class="card">
+        <h2>General Participation</h2>
+        <p>Registered Population: <span class="stat">{{ data.population }}</span></p>
+        <p>Accepted Votes: <span class="stat">{{ data.acceptedVotes }}</span></p>
+        <p>Turnout: <span class="stat">{{ "%.2f"|format(data.turnoutPercent) }}%</span></p>
+    </div>
+
+    <div class="card">
+        <h2>Fraud Analysis</h2>
+        <p>Fraud Detected: 
+            {% if data.fraudDetected %}
+                <span class="fraud-alert">YES</span>
+            {% else %}
+                <span class="fraud-secure">NO</span>
+            {% endif %}
+        </p>
+        <p>Suspicious Count: <span class="stat">{{ data.suspiciousCount }}</span></p>
+    </div>
+
+    <div class="card">
+        <h2>Graph Cluster Summary</h2>
+        <p>Total Clusters Detected: <span class="stat">{{ data.graphClusters.total }}</span></p>
+        <p>Largest Cluster Size: <span class="stat">{{ data.graphClusters.largestSize }}</span></p>
+        <p>Suspicious Clusters (>5 voters): <span class="stat">{{ data.graphClusters.suspiciousCount }}</span></p>
+    </div>
+
+    <div class="card">
+        <h2>Election Results</h2>
+        <p>Raw Winner: <span class="stat">{{ raw_winner }}</span></p>
+        <p>Cleaned Winner: <span class="stat">{{ cleaned_winner }}</span></p>
+    </div>
+
+    <div class="card">
+        <h2>Fraud Impact Analysis</h2>
+        <p>Suspicious Votes Removed: <span class="stat">{{ removed }}</span></p>
+        <p>Margin of Victory (Raw): <span class="stat">{{ margin }}</span> votes</p>
+        <p>Fraud Influence Score: <span class="stat">{{ "%.2f"|format(data.fraudInfluenceScore) }}</span></p>
+        <p>Outcome Stability: 
+            {% if raw_winner != cleaned_winner %}
+                <span class="fraud-alert">CRITICAL - Fraud changed the winner!</span>
+            {% elif removed > margin %}
+                <span class="fraud-alert">UNSTABLE - Suspicious votes exceed margin!</span>
+            {% else %}
+                <span class="fraud-secure">STABLE - Outcome likely secure.</span>
+            {% endif %}
+        </p>
+    </div>
+
+    <div class="card">
+        <h2>Navigation</h2>
+        <p><a href="/results">View Results Charts</a></p>
+        <p><a href="/timeline">View Vote Timeline</a></p>
+    </div>
+
+    <div class="card">
+        <h2>Cleaned Candidate Counts</h2>
+        <ul>
+            {% for candidate, count in data.cleanedResults.items() %}
+                <li>{{ candidate }}: {{ count }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+</body>
+</html>

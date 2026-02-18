@@ -36,6 +36,32 @@ public:
     // Print fraud impact report (removed votes, percentage, winner change).
     void printFraudImpactReport() const;
 
+    // Getters for sensitivity analysis
+    const std::unordered_map<std::string, int>& getRawCandidateCounts() const { return rawCandidateVoteCount_; }
+    const std::unordered_map<std::string, int>& getCleanedCandidateCounts() const { return cleanedCandidateVoteCount_; }
+    std::string getCleanedWinner() const { return getWinner(cleanedCandidateVoteCount_); }
+
+    // Export simulation results to JSON.
+    void toJSON(const std::string& filePath, 
+                int population, 
+                int attempted, 
+                int accepted,
+                int rejectedUnregistered,
+                int rejectedDuplicate,
+                int rejectedUnderage,
+                double turnoutPercent,
+                bool fraudDetected,
+                int suspiciousCount,
+                double processTimeSec,
+                double graphTimeSec,
+                double voterMemMB,
+                double voteMemMB,
+                double registryMemMB,
+                const std::unordered_map<long long, int>& perMinuteVotes,
+                int totalClusters,
+                int largestClusterSize,
+                int suspiciousClusters) const;
+
 private:
     // Helper to find the winner from a candidate->votes map.
     std::string getWinner(const std::unordered_map<std::string, int>& counts) const;

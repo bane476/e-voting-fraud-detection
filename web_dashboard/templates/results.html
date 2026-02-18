@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Election Results Visualization</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: sans-serif; margin: 20px; }
+        .chart-container { display: flex; justify-content: space-around; flex-wrap: wrap; }
+        .chart-box { width: 45%; min-width: 400px; margin-bottom: 20px; }
+        h1, h2 { text-align: center; }
+    </style>
+</head>
+<body>
+    <h1>Election Results Visualization</h1>
+    
+    <div class="chart-container">
+        <div class="chart-box">
+            <h2>Raw Results</h2>
+            <canvas id="rawChart"></canvas>
+        </div>
+        <div class="chart-box">
+            <h2>Cleaned Results</h2>
+            <canvas id="cleanedChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const rawData = {{ data.rawResults | tojson }};
+        const cleanedData = {{ data.cleanedResults | tojson }};
+
+        const rawLabels = Object.keys(rawData);
+        const rawValues = Object.values(rawData);
+
+        const cleanedLabels = Object.keys(cleanedData);
+        const cleanedValues = Object.values(cleanedData);
+
+        // Raw Results Chart
+        new Chart(document.getElementById('rawChart'), {
+            type: 'bar',
+            data: {
+                labels: rawLabels,
+                datasets: [{
+                    label: 'Votes',
+                    data: rawValues,
+                    backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+
+        // Cleaned Results Chart
+        new Chart(document.getElementById('cleanedChart'), {
+            type: 'bar',
+            data: {
+                labels: cleanedLabels,
+                datasets: [{
+                    label: 'Votes',
+                    data: cleanedValues,
+                    backgroundColor: 'rgba(75, 192, 192, 0.5)',
+                    borderColor: 'rgba(75, 192, 192, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

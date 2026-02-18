@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vote Timeline Visualization</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: sans-serif; margin: 20px; }
+        .chart-container { width: 80%; margin: 0 auto; }
+        h1 { text-align: center; }
+    </style>
+</head>
+<body>
+    <h1>Vote Timeline Visualization</h1>
+    
+    <div class="chart-container">
+        <canvas id="timelineChart"></canvas>
+    </div>
+
+    <script>
+        const timelineData = {{ data.timeline | tojson }};
+        
+        // Sort keys numerically
+        const sortedMinutes = Object.keys(timelineData).map(Number).sort((a, b) => a - b);
+        const labels = sortedMinutes.map(m => `Minute ${m}`);
+        const values = sortedMinutes.map(m => timelineData[m]);
+
+        const spikeThreshold = 100; // As defined in C++ FraudEngine
+
+        new Chart(document.getElementById('timelineChart'), {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Votes Per Minute',
+                        data: values,
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                        fill: true,
+                        tension: 0.1,
+                        pointBackgroundColor: values.map(v => v > spikeThreshold ? 'red' : 'rgba(54, 162, 235, 1)'),
+                        pointRadius: values.map(v => v > spikeThreshold ? 6 : 3)
+                    },
+                    {
+                        label: 'Spike Threshold',
+                        data: new Array(labels.length).fill(spikeThreshold),
+                        borderColor: 'rgba(255, 99, 132, 0.8)',
+                        borderDash: [5, 5],
+                        fill: false,
+                        pointRadius: 0
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: { 
+                        beginAtZero: true,
+                        title: { display: true, text: 'Vote Count' }
+                    },
+                    x: {
+                        title: { display: true, text: 'Time (Minutes)' }
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) label += ': ';
+                                label += context.parsed.y;
+                                if (context.parsed.y > spikeThreshold && context.datasetIndex === 0) {
+                                    label += ' [FRAUD DETECTED]';
+                                }
+                                return label;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

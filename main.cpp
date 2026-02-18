@@ -120,6 +120,29 @@ int main() {
         std::cout << "ELECTION RESULTS" << std::endl;
         std::cout << "============================================================" << std::endl;
 
+        // PHASE 5 — SENSITIVITY ANALYSIS (Academic Gold)
+        std::cout << "\nSensitivity Analysis (Threshold Impact)" << std::endl;
+        std::cout << "------------------------------------------------------------" << std::endl;
+        std::cout << std::left << std::setw(15) << "Threshold" 
+                  << std::setw(20) << "Votes Removed" 
+                  << std::setw(20) << "Cleaned Winner" << std::endl;
+        
+        for (int t : {30, 50, 80}) {
+            resultGen.removeSuspiciousVotes(engine->suspicionScore(), t, *registry);
+            int removed = 0;
+            // Calculate removed count
+            int rawTotal = 0;
+            for (const auto& [_, c] : resultGen.getRawCandidateCounts()) rawTotal += c;
+            int cleanedTotal = 0;
+            for (const auto& [_, c] : resultGen.getCleanedCandidateCounts()) cleanedTotal += c;
+            removed = rawTotal - cleanedTotal;
+
+            std::cout << std::left << std::setw(15) << t 
+                      << std::setw(20) << removed 
+                      << std::setw(20) << resultGen.getCleanedWinner() << std::endl;
+        }
+
+        // Final selection for detailed printing
         resultGen.removeSuspiciousVotes(engine->suspicionScore(), 50, *registry);
         resultGen.printRawResults();
         resultGen.printCleanedResults();
@@ -129,6 +152,46 @@ int main() {
         std::cout << "\n============================================================" << std::endl;
         std::cout << "SYSTEM STATUS: " << (suspiciousCount > 0 ? "FRAUD DETECTED – RESULTS REQUIRE REVIEW" : "SECURE") << std::endl;
         std::cout << "============================================================" << std::endl;
+
+        // Export to JSON
+        int totalVotes = static_cast<int>(votes.size());
+        double actualTurnoutPercent = (voters.size() > 0) ? (static_cast<double>(accepted) / voters.size() * 100.0) : 0.0;
+        
+        // Calculate per-minute timeline
+        std::unordered_map<long long, int> perMinuteVotes;
+        long long minTimestamp = -1;
+        for (const auto& v : storedVotes) {
+            long long minute = v.timestamp / 60;
+            perMinuteVotes[minute]++;
+            if (minTimestamp == -1 || v.timestamp < minTimestamp) minTimestamp = v.timestamp;
+        }
+        
+        // Normalize minute keys to be relative to the start of the simulation
+        std::unordered_map<long long, int> normalizedTimeline;
+        long long startMinute = (minTimestamp != -1) ? (minTimestamp / 60) : 0;
+        for (const auto& [min, count] : perMinuteVotes) {
+            normalizedTimeline[min - startMinute] = count;
+        }
+
+        resultGen.toJSON("cpp_engine/output.json",
+                         (int)voters.size(),
+                         totalVotes,
+                         (int)accepted,
+                         system.getRejectedUnregistered(),
+                         system.getRejectedDuplicate(),
+                         system.getRejectedUnderage(),
+                         actualTurnoutPercent,
+                         suspiciousCount > 0,
+                         suspiciousCount,
+                         processMs.count() / 1000.0,
+                         graphMs.count() / 1000.0,
+                         voterMemBytes / (1024.0 * 1024.0),
+                         voteEventMemBytes / (1024.0 * 1024.0),
+                         registryMem,
+                         normalizedTimeline,
+                         engine->totalClusters(),
+                         engine->largestClusterSize(),
+                         engine->suspiciousClusters());
     }
 
     return 0;

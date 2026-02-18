@@ -48,6 +48,11 @@ public:
         return suspicionScore_;
     }
 
+    // Graph Cluster Metrics
+    int totalClusters() const { return totalClusters_; }
+    int largestClusterSize() const { return largestClusterSize_; }
+    int suspiciousClusters() const { return suspiciousClusters_; }
+
 private:
     // FEATURE 1: track seen voters for duplicate detection.
     std::unordered_set<std::string> seenVoters_;
@@ -60,6 +65,11 @@ private:
 
     // Graph-based analyzer (owned by FraudEngine).
     std::unique_ptr<GraphAnalyzer> graphAnalyzer_;
+
+    // Cluster Metrics
+    int totalClusters_{0};
+    int largestClusterSize_{0};
+    int suspiciousClusters_{0};
 
     // Suspicion scores aggregated from all features.
     std::unordered_map<std::string, int> suspicionScore_;

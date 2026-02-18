@@ -1,49 +1,85 @@
-## E-Voting Fraud Detection System (Academic Project)
+# E-Voting Fraud Detection System
 
-This is a console-based C++ project that simulates an electronic voting environment and provides academic-level fraud detection mechanisms focused on **data structures and algorithms**.
+A comprehensive C++ and Python project that simulates an electronic voting environment and provides multiple layers of fraud detection and visualization.
 
-### Project Structure
+## 🚀 Overview
 
-- `core/`
-  - `VotingSystem.h`, `VotingSystem.cpp`
-  - `FraudEngine.h`, `FraudEngine.cpp`
-  - `GraphAnalyzer.h`, `GraphAnalyzer.cpp`
-  - `MerkleTree.h`, `MerkleTree.cpp`
-- `simulation/`
-  - `VoteGenerator.h`, `VoteGenerator.cpp`
-- `main.cpp`
+This system combines a high-performance C++ backend for processing millions of vote events with a modern Flask web dashboard for real-time analysis and visualization. It focuses on **Data Structures & Algorithms** to identify sophisticated fraud patterns like bot-nets, vote spikes, and statistical anomalies.
 
-All **fraud detection and analysis logic** must stay inside `core/`.  
-All **simulation and synthetic data generation** must stay inside `simulation/`.
+---
 
-### Build (CMake)
+## 🛠 Project Structure
 
-This project uses a minimal CMake setup:
+- **`core/`**: C++ Fraud detection engine (Duplicates, Spikes, Graph-based clusters, Merkle Trees).
+- **`simulation/`**: Synthetic data generator with realistic turnout and time-of-day modeling.
+- **`web_dashboard/`**: Flask-based visualization suite (Charts, Timelines, Impact Analysis).
+- **`cpp_engine/`**: Storage for exported simulation results (JSON).
 
-1. Create a build directory:
-   ```bash
-   mkdir build
-   cd build
-   ```
-2. Configure and build:
-   ```bash
-   cmake ..
-   cmake --build .
-   ```
-3. Run the executable (name may vary by generator, e.g. `e_voting_fraud` or `Debug/e_voting_fraud.exe` on Windows).
+---
 
-### Notes
+## ✨ Key Features
 
-- The focus is on **clarity of algorithms and data structures**, not production-level robustness.
-- Implementation will be added **step-by-step**; current scaffolding only defines the required modular structure.
+### 1. Advanced Simulation Engine
+- **Time-of-Day Curve**: Models voter arrival patterns (8 AM - 8 PM) with peaks and troughs.
+- **Turnout Modeling**: Simulates realistic participation rates (e.g., 67%) to detect statistical turnout anomalies.
+- **Fraud Injection**: Injects duplicate votes, bot-net clusters sharing IPs/Devices, and high-frequency spikes.
 
-### Performance & Complexity (Phase 4)
+### 2. Multi-Layer Fraud Detection
+- **Duplicate Detection**: Uses `unordered_set` for O(1) double-voting checks.
+- **Sliding Window Spike Detection**: Identifies abnormal vote surges using queue-based windowing.
+- **Graph-Based Bot Detection**: Uses BFS to find connected components in the IP/Device relationship graph.
+- **Sensitivity Analysis**: Allows testing results against multiple suspicion thresholds (30, 50, 80).
 
-- **Duplicate detection**: uses an `unordered_set<std::string>` to track seen voter IDs.  
-  - **Time complexity**: average-case \(O(1)\) per vote.
-- **Spike detection**: maintains a sliding window of recent vote timestamps in a `queue`.  
-  - **Time complexity**: amortised \(O(1)\) per vote, \(O(n)\) over \(n\) votes.
-- **Graph traversal (bot clusters)**: uses adjacency lists and BFS over voters and their shared IP/device connections.  
-  - **Time complexity**: \(O(V + E)\), where \(V\) is number of voters and \(E\) is number of edges between them.
+### 3. Web Dashboard (Flask + Chart.js)
+- **Results Visualization**: Side-by-side comparison of Raw vs. Cleaned election results.
+- **Vote Timeline**: Interactive line graph showing votes per minute with flagged anomalies.
+- **Fraud Impact Panel**: Real-time analysis of removed votes, margin of victory, and outcome stability.
+- **Cluster Summary**: High-level textual summary of detected bot-net groups.
 
+---
 
+## 🚦 Getting Started
+
+### 1. Build & Run C++ Engine
+Ensure you have a C++17 compiler and CMake installed.
+
+```powershell
+# Create build directory
+mkdir build
+cd build
+
+# Configure and Build
+cmake .. -G "MinGW Makefiles"
+cmake --build .
+
+# Run Simulation (from project root to ensure correct paths)
+cd ..
+.\build\e_voting_fraud.exe
+```
+
+### 2. Run Web Dashboard
+Requires Python 3.8+ and Flask.
+
+```powershell
+# Install dependencies
+pip install flask
+
+# Run Dashboard
+cd web_dashboard
+python app.py
+```
+Visit `http://127.0.0.1:5000` in your browser.
+
+---
+
+## 📊 Algorithmic Complexity
+
+- **Duplicate Detection**: $O(1)$ average per vote.
+- **Spike Detection**: Amortized $O(1)$ per vote.
+- **Graph Analysis**: $O(V + E)$ for cluster identification.
+- **Result Cleaning**: $O(N)$ where $N$ is the number of accepted votes.
+
+---
+
+## 📜 License
+Academic project focused on research and educational purposes.

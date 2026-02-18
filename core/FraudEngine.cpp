@@ -60,9 +60,19 @@ void FraudEngine::analyzeGraph(const std::vector<Voter>& voters) {
     graphAnalyzer_->buildGraph(voters);
     auto components = graphAnalyzer_->findConnectedComponents();
 
+    totalClusters_ = static_cast<int>(components.size());
+    largestClusterSize_ = 0;
+    suspiciousClusters_ = 0;
+
     const std::size_t clusterThreshold = 5;
     for (const auto& comp : components) {
-        if (comp.size() > clusterThreshold) {
+        int sz = static_cast<int>(comp.size());
+        if (sz > largestClusterSize_) {
+            largestClusterSize_ = sz;
+        }
+
+        if (sz > clusterThreshold) {
+            suspiciousClusters_++;
             for (const auto& voterID : comp) {
                 suspicionScore_[voterID] += 40;
             }
