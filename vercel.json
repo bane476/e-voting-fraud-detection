@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/results", "destination": "/results.html" },
+    { "source": "/timeline", "destination": "/timeline.html" }
+  ]
+}
