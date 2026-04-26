@@ -1,10 +1,31 @@
 #include "FraudEngine.h"
 #include "GraphAnalyzer.h"
-#include "VotingSystem.h" // for Voter
+#include "VotingSystem.h" // for Voter, VoteAttempt
 
 #include <algorithm>
 #include <queue>
-#include <unordered_set>
+
+namespace {
+
+std::vector<std::string> formatReasons(
+    const std::unordered_map<std::string, int>& reasonCounts) {
+    std::vector<std::pair<std::string, int>> ordered(reasonCounts.begin(), reasonCounts.end());
+    std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) {
+        if (a.second != b.second) {
+            return a.second > b.second;
+        }
+        return a.first < b.first;
+    });
+
+    std::vector<std::string> reasons;
+    reasons.reserve(ordered.size());
+    for (const auto& [reason, count] : ordered) {
+        reasons.push_back(count > 1 ? reason + " x" + std::to_string(count) : reason);
+    }
+    return reasons;
+}
+
+} // namespace
 
 FraudEngine::FraudEngine()
     : graphAnalyzer_(std::make_unique<GraphAnalyzer>()) {
@@ -12,29 +33,55 @@ FraudEngine::FraudEngine()
 
 FraudEngine::~FraudEngine() = default;
 
-// 🧩 FEATURE 1 — Duplicate Vote Detection
+void FraudEngine::addReason(const std::string& voterID, const std::string& reason) {
+    if (voterID.empty() || reason.empty()) {
+        return;
+    }
+    ++reasonCounts_[voterID][reason];
+}
+
 bool FraudEngine::checkDuplicate(const std::string& voterID) {
     auto [it, inserted] = seenVoters_.insert(voterID);
 
     if (!inserted) {
-        // Duplicate detected.
         suspicionScore_[voterID] += 50;
+        addReason(voterID, "ACCEPTED_DUPLICATE");
         return true;
     }
 
-    // First time this voterID is seen.
-    if (suspicionScore_.find(voterID) == suspicionScore_.end()) {
-        suspicionScore_[voterID] = 0;
-    }
+    suspicionScore_.try_emplace(voterID, 0);
     return false;
 }
 
-// ⏳ FEATURE 2 — Vote Spike Detection (Sliding Window)
+void FraudEngine::recordRejectedAttempt(const VoteAttempt& attempt) {
+    if (attempt.voterID.empty()) {
+        return;
+    }
+
+    int baseScore = 0;
+    if (attempt.rejectionReason == "DUPLICATE") {
+        baseScore = 50;
+        addReason(attempt.voterID, "DUPLICATE_ATTEMPT");
+    } else if (attempt.rejectionReason == "UNREGISTERED") {
+        baseScore = 15;
+        addReason(attempt.voterID, "UNREGISTERED_ATTEMPT");
+    } else if (attempt.rejectionReason == "UNDERAGE") {
+        baseScore = 10;
+        addReason(attempt.voterID, "UNDERAGE_ATTEMPT");
+    }
+
+    int attemptCount = ++rejectedAttemptCount_[attempt.voterID];
+    if (attemptCount > 1) {
+        baseScore += 10;
+        addReason(attempt.voterID, "REPEATED_REJECTION");
+    }
+
+    suspicionScore_[attempt.voterID] += baseScore;
+}
+
 bool FraudEngine::detectSpike(long long timestamp, const std::string& voterID) {
-    // Push the new (timestamp, voterID) pair.
     timestampWindow_.emplace(timestamp, voterID);
 
-    // Remove timestamps that fall outside the [timestamp - windowSize, timestamp] window.
     const long long earliestAllowed = timestamp - windowSizeSeconds_;
     while (!timestampWindow_.empty() && timestampWindow_.front().first < earliestAllowed) {
         timestampWindow_.pop();
@@ -43,46 +90,72 @@ bool FraudEngine::detectSpike(long long timestamp, const std::string& voterID) {
     const bool isSpike = timestampWindow_.size() > spikeThreshold_;
 
     if (isSpike) {
-        // If we are in a spike window, add +20 suspicion to the CURRENT voter.
-        // (Previously we added to everyone in the window, which caused score explosion).
+        if (!spikeWindowActive_) {
+            ++spikeWindowsTriggered_;
+        }
         suspicionScore_[voterID] += 20;
+        addReason(voterID, "SPIKE_WINDOW");
     }
+    spikeWindowActive_ = isSpike;
 
     return isSpike;
 }
 
-// 🕸 FEATURE 3 — Graph-Based Bot Detection
 void FraudEngine::analyzeGraph(const std::vector<Voter>& voters) {
     if (!graphAnalyzer_) {
         return;
     }
 
     graphAnalyzer_->buildGraph(voters);
-    auto components = graphAnalyzer_->findConnectedComponents();
+    auto components = graphAnalyzer_->analyzeComponents();
 
     totalClusters_ = static_cast<int>(components.size());
     largestClusterSize_ = 0;
     suspiciousClusters_ = 0;
 
-    const std::size_t clusterThreshold = 5;
-    for (const auto& comp : components) {
-        int sz = static_cast<int>(comp.size());
-        if (sz > largestClusterSize_) {
-            largestClusterSize_ = sz;
+    for (const auto& component : components) {
+        const int size = static_cast<int>(component.voterIDs.size());
+        largestClusterSize_ = std::max(largestClusterSize_, size);
+
+        const bool suspiciousDeviceReuse = component.largestSharedDeviceGroup >= 2;
+        const bool suspiciousIpSwarm = component.largestSharedIpGroup >= 20;
+        const bool multiResourceCluster =
+            component.sharedDeviceGroups > 0 &&
+            (component.sharedIpGroups > 0 || size >= 5);
+
+        if (!(suspiciousDeviceReuse || suspiciousIpSwarm || multiResourceCluster)) {
+            continue;
         }
 
-        if (sz > clusterThreshold) {
-            suspiciousClusters_++;
-            for (const auto& voterID : comp) {
-                suspicionScore_[voterID] += 40;
+        ++suspiciousClusters_;
+
+        int componentScore = 20;
+        if (suspiciousDeviceReuse) {
+            componentScore += 20;
+        }
+        if (suspiciousIpSwarm) {
+            componentScore += 20;
+        }
+        if (multiResourceCluster) {
+            componentScore += 10;
+        }
+
+        for (const auto& voterID : component.voterIDs) {
+            suspicionScore_[voterID] += componentScore;
+            if (suspiciousDeviceReuse) {
+                addReason(voterID, "SHARED_DEVICE_CLUSTER");
+            }
+            if (suspiciousIpSwarm) {
+                addReason(voterID, "SHARED_IP_SWARM");
+            }
+            if (multiResourceCluster) {
+                addReason(voterID, "MULTI_RESOURCE_CLUSTER");
             }
         }
     }
 }
 
-// 📊 FEATURE 4 — Suspicion Ranking
 std::vector<std::pair<std::string, int>> FraudEngine::getTopSuspicious(int k) const {
-    // Build a max-heap using (score, voterID).
     using Entry = std::pair<int, std::string>;
     std::priority_queue<Entry> maxHeap;
 
@@ -102,3 +175,24 @@ std::vector<std::pair<std::string, int>> FraudEngine::getTopSuspicious(int k) co
     return topK;
 }
 
+std::vector<SuspiciousVoterInfo> FraudEngine::getTopSuspiciousDetailed(int k) const {
+    const auto topScores = getTopSuspicious(k);
+
+    std::vector<SuspiciousVoterInfo> detailed;
+    detailed.reserve(topScores.size());
+
+    for (const auto& [voterID, score] : topScores) {
+        SuspiciousVoterInfo info;
+        info.voterID = voterID;
+        info.score = score;
+
+        const auto reasonIt = reasonCounts_.find(voterID);
+        if (reasonIt != reasonCounts_.end()) {
+            info.reasons = formatReasons(reasonIt->second);
+        }
+
+        detailed.push_back(std::move(info));
+    }
+
+    return detailed;
+}

@@ -1,84 +1,121 @@
 #include "GraphAnalyzer.h"
 #include "VotingSystem.h" // for Voter
 
-#include <unordered_set>
-#include <queue>
+#include <algorithm>
+#include <numeric>
+#include <unordered_map>
 
-// Build graph where vertices are voterIDs and edges connect voters
-// that share either the same IP or the same deviceID.
-void GraphAnalyzer::buildGraph(const std::vector<Voter>& voters) {
-    adjacencyList_.clear();
+namespace {
 
-    // Maps from IP / deviceID to the list of voterIDs using them.
-    std::unordered_map<std::string, std::vector<std::string>> ipToVoters;
-    std::unordered_map<std::string, std::vector<std::string>> deviceToVoters;
-
-    for (const auto& v : voters) {
-        ipToVoters[v.ipAddress].push_back(v.voterID);
-        deviceToVoters[v.deviceID].push_back(v.voterID);
-        // Ensure each voter appears in adjacency even if isolated.
-        adjacencyList_[v.voterID];
+class DisjointSetUnion {
+public:
+    explicit DisjointSetUnion(int size) : parent_(size), rank_(size, 0) {
+        std::iota(parent_.begin(), parent_.end(), 0);
     }
 
-    auto linkVoters = [this](const std::vector<std::string>& group) {
-        const std::size_t n = group.size();
-        for (std::size_t i = 0; i < n; ++i) {
-            for (std::size_t j = i + 1; j < n; ++j) {
-                const std::string& a = group[i];
-                const std::string& b = group[j];
-                adjacencyList_[a].push_back(b);
-                adjacencyList_[b].push_back(a);
+    int find(int x) {
+        if (parent_[x] != x) {
+            parent_[x] = find(parent_[x]);
+        }
+        return parent_[x];
+    }
+
+    void unite(int a, int b) {
+        a = find(a);
+        b = find(b);
+        if (a == b) {
+            return;
+        }
+        if (rank_[a] < rank_[b]) {
+            std::swap(a, b);
+        }
+        parent_[b] = a;
+        if (rank_[a] == rank_[b]) {
+            ++rank_[a];
+        }
+    }
+
+private:
+    std::vector<int> parent_;
+    std::vector<int> rank_;
+};
+
+struct ResourceStats {
+    int sharedGroups{};
+    int largestGroup{};
+};
+
+} // namespace
+
+void GraphAnalyzer::buildGraph(const std::vector<Voter>& voters) {
+    voterIDs_.clear();
+    ipGroups_.clear();
+    deviceGroups_.clear();
+
+    voterIDs_.reserve(voters.size());
+    for (int i = 0; i < static_cast<int>(voters.size()); ++i) {
+        voterIDs_.push_back(voters[i].voterID);
+        ipGroups_[voters[i].ipAddress].push_back(i);
+        deviceGroups_[voters[i].deviceID].push_back(i);
+    }
+}
+
+std::vector<GraphComponent> GraphAnalyzer::analyzeComponents() const {
+    DisjointSetUnion dsu(static_cast<int>(voterIDs_.size()));
+
+    auto unionResourceGroup = [&dsu](const auto& groups) {
+        for (const auto& [_, indices] : groups) {
+            if (indices.size() < 2) {
+                continue;
+            }
+            const int leader = indices.front();
+            for (std::size_t i = 1; i < indices.size(); ++i) {
+                dsu.unite(leader, indices[i]);
             }
         }
     };
 
-    // Connect voters sharing the same IP.
-    for (const auto& [ip, group] : ipToVoters) {
-        if (group.size() > 1) {
-            linkVoters(group);
-        }
+    unionResourceGroup(ipGroups_);
+    unionResourceGroup(deviceGroups_);
+
+    std::unordered_map<int, GraphComponent> byRoot;
+    for (int i = 0; i < static_cast<int>(voterIDs_.size()); ++i) {
+        byRoot[dsu.find(i)].voterIDs.push_back(voterIDs_[i]);
     }
 
-    // Connect voters sharing the same deviceID.
-    for (const auto& [device, group] : deviceToVoters) {
-        if (group.size() > 1) {
-            linkVoters(group);
-        }
-    }
-}
-
-// Standard BFS-based connected-components finder on an undirected graph.
-std::vector<std::vector<std::string>> GraphAnalyzer::findConnectedComponents() const {
-    std::vector<std::vector<std::string>> components;
-    std::unordered_set<std::string> visited;
-
-    for (const auto& [voterID, _] : adjacencyList_) {
-        if (visited.count(voterID)) {
+    std::unordered_map<int, ResourceStats> ipStats;
+    for (const auto& [_, indices] : ipGroups_) {
+        if (indices.size() < 2) {
             continue;
         }
+        auto& stats = ipStats[dsu.find(indices.front())];
+        ++stats.sharedGroups;
+        stats.largestGroup = std::max(stats.largestGroup, static_cast<int>(indices.size()));
+    }
 
-        std::vector<std::string> component;
-        std::queue<std::string> q;
+    std::unordered_map<int, ResourceStats> deviceStats;
+    for (const auto& [_, indices] : deviceGroups_) {
+        if (indices.size() < 2) {
+            continue;
+        }
+        auto& stats = deviceStats[dsu.find(indices.front())];
+        ++stats.sharedGroups;
+        stats.largestGroup = std::max(stats.largestGroup, static_cast<int>(indices.size()));
+    }
 
-        visited.insert(voterID);
-        q.push(voterID);
+    std::vector<GraphComponent> components;
+    components.reserve(byRoot.size());
+    for (auto& [root, component] : byRoot) {
+        const auto ipIt = ipStats.find(root);
+        if (ipIt != ipStats.end()) {
+            component.sharedIpGroups = ipIt->second.sharedGroups;
+            component.largestSharedIpGroup = ipIt->second.largestGroup;
+        }
 
-        while (!q.empty()) {
-            std::string current = q.front();
-            q.pop();
-            component.push_back(current);
-
-            auto it = adjacencyList_.find(current);
-            if (it == adjacencyList_.end()) {
-                continue;
-            }
-
-            for (const auto& neighbor : it->second) {
-                if (!visited.count(neighbor)) {
-                    visited.insert(neighbor);
-                    q.push(neighbor);
-                }
-            }
+        const auto deviceIt = deviceStats.find(root);
+        if (deviceIt != deviceStats.end()) {
+            component.sharedDeviceGroups = deviceIt->second.sharedGroups;
+            component.largestSharedDeviceGroup = deviceIt->second.largestGroup;
         }
 
         components.push_back(std::move(component));
@@ -86,4 +123,3 @@ std::vector<std::vector<std::string>> GraphAnalyzer::findConnectedComponents() c
 
     return components;
 }
-

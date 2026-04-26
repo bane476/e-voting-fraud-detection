@@ -6,6 +6,7 @@
 #include <vector>
 
 struct Vote;
+struct SuspiciousVoterInfo;
 class VoterRegistry;
 
 // Generates raw and "cleaned" election results based on accepted votes
@@ -45,6 +46,7 @@ public:
     void toJSON(const std::string& filePath, 
                 int population, 
                 int attempted, 
+                int loggedAttempts,
                 int accepted,
                 int rejectedUnregistered,
                 int rejectedDuplicate,
@@ -52,6 +54,7 @@ public:
                 double turnoutPercent,
                 bool fraudDetected,
                 int suspiciousCount,
+                int spikeWindowsTriggered,
                 double processTimeSec,
                 double graphTimeSec,
                 double voterMemMB,
@@ -60,7 +63,8 @@ public:
                 const std::unordered_map<long long, int>& perMinuteVotes,
                 int totalClusters,
                 int largestClusterSize,
-                int suspiciousClusters) const;
+                int suspiciousClusters,
+                const std::vector<SuspiciousVoterInfo>& topSuspicious) const;
 
 private:
     // Helper to find the winner from a candidate->votes map.

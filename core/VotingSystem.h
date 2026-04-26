@@ -28,6 +28,17 @@ struct Vote {
     long long timestamp{};
 };
 
+struct VoteAttempt {
+    std::string voterID;
+    std::string candidateID;
+    std::string deviceID;
+    std::string ipAddress;
+    long long timestamp{};
+    bool authenticated{false};
+    bool accepted{false};
+    std::string rejectionReason;
+};
+
 // High-level coordinator for the e-voting process.
 // It manages basic registration/voting and delegates fraud analysis
 // to the FraudEngine.
@@ -40,6 +51,7 @@ public:
     bool castVote(const Vote& vote); // returns false if rejected
 
     const std::vector<Vote>& getVotes() const;
+    const std::vector<VoteAttempt>& getVoteAttempts() const;
 
     // Expose FraudEngine for reporting/inspection (does not transfer ownership).
     FraudEngine* getFraudEngine();
@@ -57,8 +69,14 @@ private:
     // Track whether a voter has already cast a vote.
     std::unordered_map<std::string, bool> hasVoted_;
 
+    // Retain source voter metadata so audit logs can capture device/IP context.
+    std::unordered_map<std::string, Voter> voterDirectory_;
+
     // Store all accepted votes.
     std::vector<Vote> votes_;
+
+    // Store every attempt, accepted or rejected, for auditing.
+    std::vector<VoteAttempt> voteAttempts_;
 
     // Fraud detection engine (lives in core).
     std::unique_ptr<FraudEngine> fraudEngine_;
@@ -73,4 +91,3 @@ private:
 };
 
 #endif // VOTING_SYSTEM_H
-

@@ -16,6 +16,7 @@ void VotingSystem::registerVoter(const Voter& voter) {
     if (hasVoted_.find(voter.voterID) == hasVoted_.end()) {
         hasVoted_[voter.voterID] = false;
     }
+    voterDirectory_[voter.voterID] = voter;
 
     // Also add a corresponding entry in the official registry with
     // a default adult age so simulated voters are eligible by default.
@@ -43,25 +44,57 @@ void VotingSystem::registerVoter(const Voter& voter) {
 }
 
 bool VotingSystem::castVote(const Vote& vote) {
+    VoteAttempt attempt;
+    attempt.voterID = vote.voterID;
+    attempt.candidateID = vote.candidateID;
+    attempt.timestamp = vote.timestamp;
+
+    auto voterInfo = voterDirectory_.find(vote.voterID);
+    if (voterInfo != voterDirectory_.end()) {
+        attempt.deviceID = voterInfo->second.deviceID;
+        attempt.ipAddress = voterInfo->second.ipAddress;
+    }
+
     // Authentication and eligibility via VoterRegistry first.
     if (!voterRegistry_ || !voterRegistry_->isRegistered(vote.voterID)) {
         ++rejectedUnregistered_;
+        attempt.rejectionReason = "UNREGISTERED";
+        if (fraudEngine_) {
+            fraudEngine_->recordRejectedAttempt(attempt);
+        }
+        voteAttempts_.push_back(std::move(attempt));
         return false;
     }
 
     const RegisteredVoter* rv = voterRegistry_->find(vote.voterID);
     if (!rv) {
         ++rejectedUnregistered_;
+        attempt.rejectionReason = "UNREGISTERED";
+        if (fraudEngine_) {
+            fraudEngine_->recordRejectedAttempt(attempt);
+        }
+        voteAttempts_.push_back(std::move(attempt));
         return false;
     }
+    attempt.authenticated = true;
 
     if (rv->age < 18) {
         ++rejectedUnderage_;
+        attempt.rejectionReason = "UNDERAGE";
+        if (fraudEngine_) {
+            fraudEngine_->recordRejectedAttempt(attempt);
+        }
+        voteAttempts_.push_back(std::move(attempt));
         return false;
     }
 
     if (rv->hasVoted) {
         ++rejectedDuplicate_;
+        attempt.rejectionReason = "DUPLICATE";
+        if (fraudEngine_) {
+            fraudEngine_->recordRejectedAttempt(attempt);
+        }
+        voteAttempts_.push_back(std::move(attempt));
         return false;
     }
 
@@ -71,11 +104,21 @@ bool VotingSystem::castVote(const Vote& vote) {
         // Should not normally happen if registerVoter was used correctly,
         // but treat it as unregistered at the core system level.
         ++rejectedUnregistered_;
+        attempt.rejectionReason = "UNREGISTERED";
+        if (fraudEngine_) {
+            fraudEngine_->recordRejectedAttempt(attempt);
+        }
+        voteAttempts_.push_back(std::move(attempt));
         return false;
     }
     if (it->second) {
         // Local duplicate safeguard (should mirror registry's hasVoted).
         ++rejectedDuplicate_;
+        attempt.rejectionReason = "DUPLICATE";
+        if (fraudEngine_) {
+            fraudEngine_->recordRejectedAttempt(attempt);
+        }
+        voteAttempts_.push_back(std::move(attempt));
         return false;
     }
 
@@ -90,11 +133,18 @@ bool VotingSystem::castVote(const Vote& vote) {
         fraudEngine_->detectSpike(vote.timestamp, vote.voterID);
     }
 
+    attempt.accepted = true;
+    voteAttempts_.push_back(std::move(attempt));
+
     return true;
 }
 
 const std::vector<Vote>& VotingSystem::getVotes() const {
     return votes_;
+}
+
+const std::vector<VoteAttempt>& VotingSystem::getVoteAttempts() const {
+    return voteAttempts_;
 }
 
 FraudEngine* VotingSystem::getFraudEngine() {
@@ -104,4 +154,3 @@ FraudEngine* VotingSystem::getFraudEngine() {
 const FraudEngine* VotingSystem::getFraudEngine() const {
     return fraudEngine_.get();
 }
-

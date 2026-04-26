@@ -19,6 +19,7 @@
     <div class="card">
         <h2>General Participation</h2>
         <p>Registered Population: <span class="stat">{{ data.population }}</span></p>
+        <p>Logged Attempts: <span class="stat">{{ data.loggedAttempts }}</span></p>
         <p>Accepted Votes: <span class="stat">{{ data.acceptedVotes }}</span></p>
         <p>Turnout: <span class="stat">{{ "%.2f"|format(data.turnoutPercent) }}%</span></p>
     </div>
@@ -32,6 +33,7 @@
                 <span class="fraud-secure">NO</span>
             {% endif %}
         </p>
+        <p>Spike Windows Triggered: <span class="stat">{{ data.spikeWindowsTriggered }}</span></p>
         <p>Suspicious Count: <span class="stat">{{ data.suspiciousCount }}</span></p>
     </div>
 
@@ -77,6 +79,24 @@
                 <li>{{ candidate }}: {{ count }}</li>
             {% endfor %}
         </ul>
+    </div>
+
+    <div class="card">
+        <h2>Top Suspicious Voters</h2>
+        {% if data.topSuspicious %}
+            <ul>
+                {% for voter in data.topSuspicious %}
+                    <li>
+                        <strong>{{ voter.voterID }}</strong> (score {{ voter.score }})
+                        {% if voter.reasons %}
+                            : {{ voter.reasons | join(', ') }}
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>No suspicious voters exported.</p>
+        {% endif %}
     </div>
 </body>
 </html>

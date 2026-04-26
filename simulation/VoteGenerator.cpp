@@ -1,6 +1,7 @@
 #include "VoteGenerator.h"
 #include "VotingSystem.h"
 
+#include <algorithm>
 #include <random>
 #include <string>
 
@@ -16,17 +17,27 @@ std::vector<Voter> VoteGenerator::generateVoters(std::size_t count) {
 
     std::random_device rd;
     std::mt19937 rng(rd());
+    std::uniform_int_distribution<int> householdSizeDist(1, 4);
 
-    for (std::size_t i = 0; i < count; ++i) {
-        Voter v;
-        v.voterID = "V" + std::to_string(i + 1);
-        v.deviceID = "DEV" + std::to_string(i + 1);
-        v.ipAddress = "192.168.1." + std::to_string((i % 250) + 1);
-        v.latitude = randomDouble(rng, -90.0, 90.0);
-        v.longitude = randomDouble(rng, -180.0, 180.0);
-        v.timestamp = static_cast<long long>(1'700'000'000LL + static_cast<long long>(i));
+    std::size_t i = 0;
+    int householdId = 1;
+    while (i < count) {
+        const int householdSize = householdSizeDist(rng);
+        const std::string householdIp =
+            "192.168." + std::to_string((householdId / 250) % 250) + "." + std::to_string((householdId % 250) + 1);
 
-        voters.push_back(v);
+        for (int member = 0; member < householdSize && i < count; ++member, ++i) {
+            Voter v;
+            v.voterID = "V" + std::to_string(i + 1);
+            v.deviceID = "DEV" + std::to_string(i + 1);
+            v.ipAddress = householdIp;
+            v.latitude = randomDouble(rng, -90.0, 90.0);
+            v.longitude = randomDouble(rng, -180.0, 180.0);
+            v.timestamp = static_cast<long long>(1'700'000'000LL + static_cast<long long>(i));
+            voters.push_back(v);
+        }
+
+        ++householdId;
     }
 
     // Inject 200 voters that share the exact same IP to create a suspicious cluster.
@@ -120,6 +131,15 @@ std::vector<Vote> VoteGenerator::generateVotesWithFraud(const std::vector<Voter>
         votes.push_back(fake);
     }
 
+    std::sort(votes.begin(), votes.end(), [](const Vote& a, const Vote& b) {
+        if (a.timestamp != b.timestamp) {
+            return a.timestamp < b.timestamp;
+        }
+        if (a.voterID != b.voterID) {
+            return a.voterID < b.voterID;
+        }
+        return a.candidateID < b.candidateID;
+    });
+
     return votes;
 }
-

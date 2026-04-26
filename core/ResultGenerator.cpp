@@ -1,4 +1,5 @@
 #include "ResultGenerator.h"
+#include "FraudEngine.h"
 #include "VotingSystem.h"   // for Vote
 #include "VoterRegistry.h"  // for constituency lookup
 
@@ -151,6 +152,7 @@ void ResultGenerator::printFraudImpactReport() const {
 void ResultGenerator::toJSON(const std::string& filePath,
                             int population,
                             int attempted,
+                            int loggedAttempts,
                             int accepted,
                             int rejectedUnregistered,
                             int rejectedDuplicate,
@@ -158,6 +160,7 @@ void ResultGenerator::toJSON(const std::string& filePath,
                             double turnoutPercent,
                             bool fraudDetected,
                             int suspiciousCount,
+                            int spikeWindowsTriggered,
                             double processTimeSec,
                                             double graphTimeSec,
                                             double voterMemMB,
@@ -166,13 +169,15 @@ void ResultGenerator::toJSON(const std::string& filePath,
                                                             const std::unordered_map<long long, int>& perMinuteVotes,
                                                             int totalClusters,
                                                             int largestClusterSize,
-                                                            int suspiciousClusters) const {
+                                                            int suspiciousClusters,
+                                                            const std::vector<SuspiciousVoterInfo>& topSuspicious) const {
                                                 std::ofstream out(filePath);
                                                 if (!out.is_open()) return;
                                             
                                                 out << "{\n";
                                                 out << "  \"population\": " << population << ",\n";
                                                 out << "  \"attemptedVotes\": " << attempted << ",\n";
+                                                out << "  \"loggedAttempts\": " << loggedAttempts << ",\n";
                                                 out << "  \"acceptedVotes\": " << accepted << ",\n";
                                                 out << "  \"rejectionCounts\": {\n";
                                                 out << "    \"unregistered\": " << rejectedUnregistered << ",\n";
@@ -182,11 +187,33 @@ void ResultGenerator::toJSON(const std::string& filePath,
                                                 out << "  \"turnoutPercent\": " << turnoutPercent << ",\n";
                                                 out << "  \"fraudDetected\": " << (fraudDetected ? "true" : "false") << ",\n";
                                                 out << "  \"suspiciousCount\": " << suspiciousCount << ",\n";
+                                                out << "  \"spikeWindowsTriggered\": " << spikeWindowsTriggered << ",\n";
                                                 out << "  \"graphClusters\": {\n";
                                                 out << "    \"total\": " << totalClusters << ",\n";
                                                 out << "    \"largestSize\": " << largestClusterSize << ",\n";
                                                 out << "    \"suspiciousCount\": " << suspiciousClusters << "\n";
                                                 out << "  },\n";
+                                                out << "  \"topSuspicious\": [\n";
+                                                for (std::size_t i = 0; i < topSuspicious.size(); ++i) {
+                                                    const auto& voter = topSuspicious[i];
+                                                    out << "    {\n";
+                                                    out << "      \"voterID\": \"" << voter.voterID << "\",\n";
+                                                    out << "      \"score\": " << voter.score << ",\n";
+                                                    out << "      \"reasons\": [";
+                                                    for (std::size_t j = 0; j < voter.reasons.size(); ++j) {
+                                                        if (j > 0) {
+                                                            out << ", ";
+                                                        }
+                                                        out << "\"" << voter.reasons[j] << "\"";
+                                                    }
+                                                    out << "]\n";
+                                                    out << "    }";
+                                                    if (i + 1 < topSuspicious.size()) {
+                                                        out << ",";
+                                                    }
+                                                    out << "\n";
+                                                }
+                                                out << "  ],\n";
                                                 out << "  \"timeline\": {\n";                                bool firstT = true;
                                 for (const auto& [minute, count] : perMinuteVotes) {
                                     if (!firstT) out << ",\n";

@@ -60,6 +60,7 @@ int main() {
     std::size_t voteEventMemBytes = votes.size() * sizeof(Vote);
 
     const auto& storedVotes = system.getVotes();
+    const auto& voteAttempts = system.getVoteAttempts();
     const VoterRegistry* regForMem = system.getVoterRegistry();
 
     // Final Output per sample
@@ -71,6 +72,7 @@ int main() {
     std::cout << "------------------------------------------------------------" << std::endl;
     std::cout << std::left << std::setw(30) << "Registered Population" << ": " << voters.size() << std::endl;
     std::cout << std::left << std::setw(30) << "Vote Attempts" << ": " << votes.size() << std::endl;
+    std::cout << std::left << std::setw(30) << "Vote Attempts Logged" << ": " << voteAttempts.size() << std::endl;
     std::cout << std::left << std::setw(30) << "Accepted Votes" << ": " << accepted << std::endl;
     std::cout << std::left << std::setw(30) << "Rejected Votes" << ": " 
               << (system.getRejectedUnregistered() + system.getRejectedUnderage() + system.getRejectedDuplicate()) << std::endl;
@@ -95,11 +97,11 @@ int main() {
         for (const auto& [id, score] : engine->suspicionScore()) {
             if (score > 50) suspiciousCount++;
         }
+        const auto topSuspicious = engine->getTopSuspiciousDetailed(10);
 
         std::cout << std::left << std::setw(30) << "Duplicate Events Detected" << ": " << system.getRejectedDuplicate() << std::endl;
-        // The spike/bot counts are placeholders or could be derived if needed
-        std::cout << std::left << std::setw(30) << "Spike Windows Triggered" << ": " << "1" << std::endl; 
-        std::cout << std::left << std::setw(30) << "Bot Clusters Identified" << ": " << "1" << std::endl;
+        std::cout << std::left << std::setw(30) << "Spike Windows Triggered" << ": " << engine->spikeWindowsTriggered() << std::endl;
+        std::cout << std::left << std::setw(30) << "Bot Clusters Identified" << ": " << engine->suspiciousClusters() << std::endl;
         std::cout << std::left << std::setw(30) << "Suspicious Voters Flagged" << ": " << suspiciousCount << std::endl;
 
         std::cout << "\nFraud Presence                : " << (suspiciousCount > 0 ? "YES" : "NO") << std::endl;
@@ -149,6 +151,22 @@ int main() {
         resultGen.printFraudImpactReport();
         resultGen.printConstituencyWinners();
 
+        std::cout << "\nTop Suspicious Voters" << std::endl;
+        std::cout << "------------------------------------------------------------" << std::endl;
+        for (const auto& voter : topSuspicious) {
+            std::cout << voter.voterID << " (score " << voter.score << ")";
+            if (!voter.reasons.empty()) {
+                std::cout << " : ";
+                for (std::size_t i = 0; i < voter.reasons.size(); ++i) {
+                    if (i > 0) {
+                        std::cout << ", ";
+                    }
+                    std::cout << voter.reasons[i];
+                }
+            }
+            std::cout << std::endl;
+        }
+
         std::cout << "\n============================================================" << std::endl;
         std::cout << "SYSTEM STATUS: " << (suspiciousCount > 0 ? "FRAUD DETECTED – RESULTS REQUIRE REVIEW" : "SECURE") << std::endl;
         std::cout << "============================================================" << std::endl;
@@ -176,6 +194,7 @@ int main() {
         resultGen.toJSON("cpp_engine/output.json",
                          (int)voters.size(),
                          totalVotes,
+                         (int)voteAttempts.size(),
                          (int)accepted,
                          system.getRejectedUnregistered(),
                          system.getRejectedDuplicate(),
@@ -183,6 +202,7 @@ int main() {
                          actualTurnoutPercent,
                          suspiciousCount > 0,
                          suspiciousCount,
+                         engine->spikeWindowsTriggered(),
                          processMs.count() / 1000.0,
                          graphMs.count() / 1000.0,
                          voterMemBytes / (1024.0 * 1024.0),
@@ -191,9 +211,9 @@ int main() {
                          normalizedTimeline,
                          engine->totalClusters(),
                          engine->largestClusterSize(),
-                         engine->suspiciousClusters());
+                         engine->suspiciousClusters(),
+                         topSuspicious);
     }
 
     return 0;
 }
-

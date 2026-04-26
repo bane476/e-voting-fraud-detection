@@ -1,31 +1,37 @@
 #ifndef GRAPH_ANALYZER_H
 #define GRAPH_ANALYZER_H
 
+#include <string>
 #include <unordered_map>
 #include <vector>
-#include <string>
 
 struct Voter;
 
-// Uses graph-based algorithms to detect suspicious relationships between voters
+struct GraphComponent {
+    std::vector<std::string> voterIDs;
+    int sharedIpGroups{};
+    int sharedDeviceGroups{};
+    int largestSharedIpGroup{};
+    int largestSharedDeviceGroup{};
+};
+
+// Uses DSU-style grouping to detect suspicious relationships between voters
 // sharing the same IP address or device ID.
 class GraphAnalyzer {
 public:
     GraphAnalyzer() = default;
     ~GraphAnalyzer() = default;
 
-    // 🕸 FEATURE 3 — Graph-Based Bot Detection
-    // Build an adjacency list connecting voters that share IP or deviceID.
+    // Build the resource groups used for component analysis.
     void buildGraph(const std::vector<Voter>& voters);
 
-    // Find connected components (clusters) of linked voters.
-    // Each component is a vector of voterIDs.
-    std::vector<std::vector<std::string>> findConnectedComponents() const;
+    // Materialize connected components and their shared-resource metadata.
+    std::vector<GraphComponent> analyzeComponents() const;
 
 private:
-    // adjacencyList_[voterID] = list of neighboring voterIDs.
-    std::unordered_map<std::string, std::vector<std::string>> adjacencyList_;
+    std::vector<std::string> voterIDs_;
+    std::unordered_map<std::string, std::vector<int>> ipGroups_;
+    std::unordered_map<std::string, std::vector<int>> deviceGroups_;
 };
 
 #endif // GRAPH_ANALYZER_H
-
